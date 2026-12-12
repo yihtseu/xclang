@@ -8,6 +8,9 @@ the [patches](docs/en/reference/patches.md) of its tag.
 
 ## Unreleased
 
+- Clang accepts C++26 type and alias reflections with `-std=c++26 -freflection`
+  and provides `std::meta::is_type` through `<meta>`.
+
 ## [23.1.8.2](https://github.com/clice-io/xclang/releases/tag/23.1.8.2) — 2026-12-27
 
 The compiler and runtimes are 23.1.8.1's.
