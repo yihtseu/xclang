@@ -152,7 +152,12 @@ function(_xclang_toolchain)
     if(fetch)
         set(url "${XCLANG_URL}")
         if(NOT url)
-            set(url "https://github.com/clice-io/xclang/releases/download/${version}")
+            # Revisions from 1000 on are yihtseu/xclang's.
+            set(owner clice-io)
+            if(version MATCHES "\\.[0-9][0-9][0-9][0-9]+$")
+                set(owner yihtseu)
+            endif()
+            set(url "https://github.com/${owner}/xclang/releases/download/${version}")
         endif()
         set(name "xclang-${version}-${host}.tar.xz")
         # Downloaded and unpacked aside, then moved in place: an

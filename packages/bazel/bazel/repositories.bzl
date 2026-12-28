@@ -6,14 +6,18 @@ fetches are bazel/sdk.bzl's)."""
 load(":hosts.bzl", "TARGETS", "host_triple", "machine_libc", "sdk_repository")
 load(":libclang.bzl", "libclang_aliases", "libclang_build")
 
-_URL = "https://github.com/clice-io/xclang/releases/download/{version}/{name}"
+_URL = "https://github.com/{owner}/xclang/releases/download/{version}/{name}"
+
+def _owner(version):
+    """Revisions from 1000 on are yihtseu/xclang's, the others clice-io's."""
+    return "yihtseu" if int(version.split(".")[-1]) >= 1000 else "clice-io"
 
 def _download(rctx, name, strip_prefix):
     sha256 = rctx.attr.sha256.get(name)
     if not sha256:
         fail("xclang %s has no %s" % (rctx.attr.version, name))
     rctx.download_and_extract(
-        url = _URL.format(version = rctx.attr.version, name = name),
+        url = _URL.format(owner = _owner(rctx.attr.version), version = rctx.attr.version, name = name),
         sha256 = sha256,
         strip_prefix = strip_prefix,
     )

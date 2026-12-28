@@ -16,7 +16,7 @@ Rules:
 
 - Nothing published is ever replaced: a rebuild gets the next revision.
 - Builds run on CI only, on GitHub-hosted runners (never this machine,
-  never Blacksmith). Runs of the release run on `release/<version>`;
+  never Blacksmith). Runs of a release run on `release/<version>`;
   experiments on `exp/*`.
 - main takes no direct push. Every change, the CHANGELOG too, reaches it by
   a squashed pull request once checks-passed is green; the release's own
@@ -262,6 +262,39 @@ For the notes or docs/en/design/pgo.md: `gh workflow run bench.yml -R
 clice-io/xclang --ref main -f pgo-run=<the release's release.yml run> -f
 shards='[1, 2, 3, 4, 5]'`, the release's own archives against LLVM's
 release builds, nothing rebuilt.
+
+## A branch's prerelease
+
+A branch that main does not take is released on its own, as a GitHub
+prerelease: not the latest release, not on bazel.clice.io or
+conda.clice.io, and `latest` stays. Steps 0, 2, 6 and 7 are main's; steps 1
+and 3 to 5 hold, but for what follows.
+
+The version is `<LLVM_VERSION>.<revision>` with the next free revision from
+1000 on; the module, the CMake package and `xclang` fetch those revisions
+from yihtseu/xclang, the fork that releases its branch `reflect`, and the
+others from clice-io's. The fork's main is upstream's with this tooling.
+Merge or rebase the branch onto the fork's main first: the run takes its
+workflows from the branch, and GITHUB_TOKEN cannot tag a commit whose
+`.github/workflows` are not main's.
+
+```sh
+git push origin <branch>:refs/heads/release/<version>
+gh workflow run release.yml -R yihtseu/xclang --ref release/<version> \
+  -f stages=runtimes,instrumented,train,toolchain,asan,package,test,bazel,cmake,sdk,cli,prerelease \
+  -f revision=<revision>
+```
+
+The module commit goes to release/<version>, not to the branch. After
+the maintainer's OK, with no pull request:
+
+```sh
+gh workflow run published.yml -R yihtseu/xclang --ref main -f tag=<version> -f publish=true
+```
+
+It publishes the draft and tests the module, the CMake package and the
+conda packages of it. A Bazel project takes it by `git_override` of the
+tag's commit, `strip_prefix = "packages/bazel"`; a CMake one by its tag.
 
 ## Artifacts
 

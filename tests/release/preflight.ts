@@ -63,7 +63,7 @@ const git = (args: string[]) => spawnSync("git", ["-C", common.ROOT, ...args], {
 const link = (id: number | string) => `https://github.com/${REPO}/actions/runs/${id}`;
 
 interface Run { id: number; status: string; conclusion: string | null; created_at: string; head_sha: string; display_title: string; event: string }
-interface Release { tag_name: string; draft: boolean; published_at: string | null; target_commitish: string; body: string | null }
+interface Release { tag_name: string; draft: boolean; prerelease: boolean; published_at: string | null; target_commitish: string; body: string | null }
 const runs = (workflow: string, query: string): Run[] =>
   api<{ workflow_runs: Run[] }>(`repos/${REPO}/actions/workflows/${workflow}/runs?per_page=50&${query}`)?.workflow_runs ?? [];
 
@@ -81,15 +81,18 @@ else if (checks.conclusion !== "success") {
   fail(`checks.yml failed on main's head: ${link(checks.id)}`, "fix main first (a failure there is main's, not the release's)");
 } else ok(`checks.yml passed on main's head ${main.slice(0, 9)}`);
 
-/// 3. (first: 2. compares with its publication) The latest release.
-const releases: Release[] = JSON.parse(gh(["api", "--paginate", "--slurp", `repos/${REPO}/releases?per_page=100`]) ?? "[[]]").flat();
+/// 3. (first: 2. compares with its publication) The latest release. A
+/// branch's prereleases, and the published.yml runs of them, are not main's.
+const all: Release[] = JSON.parse(gh(["api", "--paginate", "--slurp", `repos/${REPO}/releases?per_page=100`]) ?? "[[]]").flat();
+const releases = all.filter((r) => !r.prerelease);
+const prereleaseRuns = new Set(all.filter((r) => r.prerelease).map((r) => `published ${r.tag_name}`));
 const latest = api<Release>(`repos/${REPO}/releases/latest`) ?? common.fail("the latest release: GitHub did not answer");
 const L = latest.tag_name;
 const publishedAt = Date.parse(latest.published_at!);
 note(`the latest release is ${L}, published ${latest.published_at}`);
 const tagSha = api<{ sha: string }>(`repos/${REPO}/commits/${L}`)?.sha ?? "";
 const published = runs("published.yml", "status=completed")
-  .filter((r) => Date.parse(r.created_at) >= publishedAt - 3_600_000);
+  .filter((r) => Date.parse(r.created_at) >= publishedAt - 3_600_000 && !prereleaseRuns.has(r.display_title));
 const lastPublished = published[0];
 if (!lastPublished) {
   fail(`no published.yml run since ${L} was published`, `gh workflow run published.yml -R ${REPO} --ref main -f tag=${L} -f publish=true`);

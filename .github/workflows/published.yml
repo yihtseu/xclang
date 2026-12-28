@@ -1,4 +1,5 @@
 name: published
+run-name: "${{ inputs.tag && format('published {0}', inputs.tag) || '' }}"
 
 # Publishing a release, and what follows: the release as its users get it,
 # on every channel. A release is published by merging its pull request,
@@ -24,6 +25,9 @@ name: published
 # refuses a version it has: conda's packages, made again, are other bytes),
 # and publishes the draft of the tag first, when its commit is in main's
 # history (a release pull request that was squashed, then merged again).
+# A prerelease (a branch's, stage-draft.yml) is only ever published by hand:
+# its draft from any commit, never as the latest release, and to no channel;
+# 1, 2 and 3 test it.
 #
 # Run again (a failed job, or the whole run), it finishes what it began: a
 # draft published already by the first try is taken as published, and a
@@ -42,7 +46,7 @@ on:
         type: string
         required: true
       publish:
-        description: Publish to bazel.clice.io and conda.clice.io, and move `latest`
+        description: Publish the draft, and unless it is a prerelease, to bazel.clice.io and conda.clice.io, and move `latest`
         type: boolean
         default: false
 
@@ -61,6 +65,7 @@ jobs:
     outputs:
       tag: ${{ steps.tag.outputs.tag }}
       publish: ${{ steps.tag.outputs.publish }}
+      prerelease: ${{ steps.tag.outputs.prerelease }}
       bazel-has: ${{ steps.channels.outputs.bazel-has }}
       conda-has: ${{ steps.channels.outputs.conda-has }}
     steps:
@@ -82,22 +87,24 @@ jobs:
           reaches() { local s; s=$(retry gh api "repos/$GITHUB_REPOSITORY/compare/$2...$1" -q .status) && [[ "$s" == ahead || "$s" == identical ]]; }
           # Every release, draft or not, with its commit.
           retry gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
-            -q '.[] | [.tag_name, (.draft | tostring), .target_commitish] | @tsv' > releases.tsv
-          publish() {  # <tag>: the draft published, which creates its tag at its commit
-            retry gh release edit "$1" -R "$GITHUB_REPOSITORY" --draft=false --latest
+            -q '.[] | [.tag_name, (.draft | tostring), .target_commitish, (.prerelease | tostring)] | @tsv' > releases.tsv
+          publish() {  # <tag> <latest>: the draft published, which creates its tag at its commit
+            retry gh release edit "$1" -R "$GITHUB_REPOSITORY" --draft=false --latest="$2"
             echo "published $1" | tee -a "$GITHUB_STEP_SUMMARY"
           }
           if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
-            IFS=$'\t' read -r _ draft sha < <(grep -P "^\Q$INPUT_TAG\E\t" releases.tsv) \
+            IFS=$'\t' read -r _ draft sha prerelease < <(grep -P "^\Q$INPUT_TAG\E\t" releases.tsv) \
               || { echo "::error::no release $INPUT_TAG"; exit 1; }
             if [[ "$draft" == true ]]; then
               if [[ "$INPUT_PUBLISH" != true ]]; then echo "::error::$INPUT_TAG is a draft; publish=true publishes it"; exit 1; fi
-              if ! reaches "$(git rev-parse HEAD)" "$sha"; then
+              if [[ "$prerelease" != true ]] && ! reaches "$(git rev-parse HEAD)" "$sha"; then
                 echo "::error::the draft's commit $sha is not in main's history: its pull request merges it (a merge commit)"
                 exit 1
               fi
-              publish "$INPUT_TAG"
+              publish "$INPUT_TAG" "$([[ "$prerelease" == true ]] && echo false || echo true)"
             fi
+            if [[ "$prerelease" == true ]]; then INPUT_PUBLISH=false; fi
+            echo "prerelease=$prerelease" | tee -a "$GITHUB_OUTPUT"
             echo "tag=$INPUT_TAG" | tee -a "$GITHUB_OUTPUT"
             echo "publish=$INPUT_PUBLISH" | tee -a "$GITHUB_OUTPUT"
             exit 0
@@ -105,8 +112,8 @@ jobs:
           # The releases whose commit this push brought into main's history:
           # a draft, published here, or one a try before published.
           came=()
-          while IFS=$'\t' read -r tag draft sha; do
-            if [[ "$sha" =~ ^[0-9a-f]{40}$ ]] && ! reaches "$BEFORE" "$sha" && reaches "$GITHUB_SHA" "$sha"; then came+=("$tag:$draft"); fi
+          while IFS=$'\t' read -r tag draft sha prerelease; do
+            if [[ "$prerelease" != true && "$sha" =~ ^[0-9a-f]{40}$ ]] && ! reaches "$BEFORE" "$sha" && reaches "$GITHUB_SHA" "$sha"; then came+=("$tag:$draft"); fi
           done < releases.tsv
           if (( ${#came[@]} > 1 )); then
             echo "::error::the commits of releases ${came[*]} came into main's history at once; publish one by hand"
@@ -125,7 +132,7 @@ jobs:
             exit 0
           fi
           tag=${came[0]%:*}
-          if [[ "${came[0]##*:}" == true ]]; then publish "$tag"; else echo "$tag: published by a try before" | tee -a "$GITHUB_STEP_SUMMARY"; fi
+          if [[ "${came[0]##*:}" == true ]]; then publish "$tag" true; else echo "$tag: published by a try before" | tee -a "$GITHUB_STEP_SUMMARY"; fi
           echo "tag=$tag" | tee -a "$GITHUB_OUTPUT"
           echo "publish=true" | tee -a "$GITHUB_OUTPUT"
       # A release just published is not served by its download URLs at
@@ -250,5 +257,5 @@ jobs:
 
   examples:
     needs: [release, latest]
-    if: ${{ !cancelled() && needs.release.outputs.tag != '' && (needs.latest.result == 'success' || needs.release.outputs.publish != 'true') }}
+    if: ${{ !cancelled() && needs.release.outputs.tag != '' && needs.release.outputs.prerelease != 'true' && (needs.latest.result == 'success' || needs.release.outputs.publish != 'true') }}
     uses: ./.github/workflows/examples.yml

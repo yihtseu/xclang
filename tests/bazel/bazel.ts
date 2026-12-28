@@ -208,8 +208,8 @@ if (!values.previous) {
     headers: token ? { Authorization: `Bearer ${token}` } : {},
   });
   if (!response.ok) common.fail(`the releases: ${response.status}`);
-  const tags = (await response.json() as { tag_name: string; draft: boolean }[])
-    .filter((r) => !r.draft && /^\d+\.\d+\.\d+\.\d+$/.test(r.tag_name) && older(r.tag_name, version)).map((r) => r.tag_name);
+  const tags = (await response.json() as { tag_name: string; draft: boolean; prerelease: boolean }[])
+    .filter((r) => !r.draft && !r.prerelease && /^\d+\.\d+\.\d+\.\d+$/.test(r.tag_name) && older(r.tag_name, version)).map((r) => r.tag_name);
   values.previous = tags.reduce((a, b) => (older(a, b) ? b : a), tags[0] ?? common.fail(`no release before ${version}`));
   console.log(`the release before ${version}: ${values.previous}`);
 }

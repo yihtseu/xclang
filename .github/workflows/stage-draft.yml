@@ -16,6 +16,11 @@ name: stage-draft
 # push publishes the draft (published.yml), so that every tag is in main's
 # history and `latest` moves forward from one to the next.
 #
+# With `prerelease`, the release is of a branch that main does not take:
+# release/<version> is made at that branch, no pull request follows, and
+# published.yml by hand publishes the draft, a GitHub prerelease. Its
+# revisions count from 1000, apart from those of main's releases.
+#
 # Run again, it finishes what it began: on the branch's module commit of
 # the same archives (a run started after the commit was pushed), or with
 # the draft of its commit (assets uploaded again). A draft of another commit,
@@ -27,6 +32,10 @@ on:
       revision:
         type: string
         required: true
+      prerelease:
+        description: A release of a branch that main does not take
+        type: boolean
+        default: false
       dist-run:
         type: string
         required: true
@@ -69,6 +78,7 @@ jobs:
       - name: Draft
         env:
           GH_TOKEN: ${{ github.token }}
+          PRERELEASE: ${{ inputs.prerelease }}
           DIST_RUN: ${{ inputs.dist-run }}
           PROFILE_RUN: ${{ inputs.profile-run }}
           TOOLCHAIN_RUN: ${{ inputs.toolchain-run }}
@@ -78,7 +88,11 @@ jobs:
           version="$llvm.${{ inputs.revision }}"
           branch="release/$version"
           if [[ "$GITHUB_REF" != "refs/heads/$branch" ]]; then
-            echo "::error::a release is drafted from its branch $branch, made at a commit of main, not $GITHUB_REF"
+            echo "::error::a release is drafted from its branch $branch, not $GITHUB_REF"
+            exit 1
+          fi
+          if [[ "$PRERELEASE" == true ]] && (( ${{ inputs.revision }} < 1000 )); then
+            echo "::error::$version is a revision of main's releases; a prerelease's is 1000 or more"
             exit 1
           fi
           # The release as it is: none, a draft (of a run before) or
@@ -89,27 +103,30 @@ jobs:
             echo "::error::release $version is published; a rebuild gets the next revision"
             exit 1
           fi
-          # Built from main: the run's commit is in its history, or is the
-          # module commit of an earlier run of this release, whose parent is.
+          # The commit built: the run's, or the parent of the module commit of
+          # an earlier run of this release.
           head=$(git rev-parse HEAD)
           base=$head
           if [[ "$(git log -1 --format=%s HEAD)" == "bazel: the module of $version" ]]; then
             base=$(git rev-parse HEAD^)
             echo "the run's commit is the module commit of $version, on $base" | tee -a "$GITHUB_STEP_SUMMARY"
           fi
-          status=$(retry gh api "repos/$GITHUB_REPOSITORY/compare/main...$base" -q .status)
-          if [[ "$status" != behind && "$status" != identical ]]; then
-            echo "::error::the run's commit $base is not in main's history ($status): $branch is made at a commit of main (.agents/skills/release/troubleshooting.md)"
-            exit 1
-          fi
-          # `latest`, the tag of the release before, which published.yml
-          # moves forward to this one's.
-          if git fetch -q --depth=1 origin refs/heads/latest; then
-            latest=$(git rev-parse FETCH_HEAD)
-            status=$(retry gh api "repos/$GITHUB_REPOSITORY/compare/$latest...$base" -q .status)
-            if [[ "$status" != ahead && "$status" != identical ]]; then
-              echo "::error::latest ($latest), the tag of the release before, is not in the history of the run's commit ($status): a pull request merging that tag into main (a merge commit), then $branch made again at main, and the run again"
+          # A release of main is built from its history.
+          if [[ "$PRERELEASE" != true ]]; then
+            status=$(retry gh api "repos/$GITHUB_REPOSITORY/compare/main...$base" -q .status)
+            if [[ "$status" != behind && "$status" != identical ]]; then
+              echo "::error::the run's commit $base is not in main's history ($status): $branch is made at a commit of main (.agents/skills/release/troubleshooting.md)"
               exit 1
+            fi
+            # `latest`, the tag of the release before, which published.yml
+            # moves forward to this one's.
+            if git fetch -q --depth=1 origin refs/heads/latest; then
+              latest=$(git rev-parse FETCH_HEAD)
+              status=$(retry gh api "repos/$GITHUB_REPOSITORY/compare/$latest...$base" -q .status)
+              if [[ "$status" != ahead && "$status" != identical ]]; then
+                echo "::error::latest ($latest), the tag of the release before, is not in the history of the run's commit ($status): a pull request merging that tag into main (a merge commit), then $branch made again at main, and the run again"
+                exit 1
+              fi
             fi
           fi
           # The archives of this version only: never another run's under
@@ -152,11 +169,11 @@ jobs:
           target=$(git rev-parse HEAD)
           echo "the draft's commit: $target" | tee -a "$GITHUB_STEP_SUMMARY"
           if [[ -n "$existing" && "${existing#*$'\t'}" != "$target" ]]; then
-            echo "::error::a draft of $version exists at ${existing#*$'\t'}, not $target: delete it (gh release delete $version -R $GITHUB_REPOSITORY --yes), reset $branch to the commit of main it was made at, and run again"
+            echo "::error::a draft of $version exists at ${existing#*$'\t'}, not $target: delete it (gh release delete $version -R $GITHUB_REPOSITORY --yes), reset $branch to the commit it was made at, and run again"
             exit 1
           fi
           if [[ -z "$existing" ]]; then
-            retry gh release create "$version" -R "$GITHUB_REPOSITORY" --draft --target "$target" --title "$version" \
+            retry gh release create "$version" -R "$GITHUB_REPOSITORY" --draft --prerelease="$PRERELEASE" --target "$target" --title "$version" \
               --notes "LLVM $llvm, build run https://github.com/$GITHUB_REPOSITORY/actions/runs/$DIST_RUN"
           fi
           # One asset at a time, each tried again on its own; --clobber

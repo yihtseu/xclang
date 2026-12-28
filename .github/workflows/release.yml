@@ -35,6 +35,9 @@ run-name: "release: revision ${{ inputs.revision }}, ${{ inputs.stages }}${{ inp
 #   release        a draft release of everything (stage-draft.yml; needs
 #                  the profile), only on release/<version>, a branch made
 #                  at the commit of main the release is built from
+#   prerelease     in place of release, a draft prerelease of a branch that
+#                  main does not take: release/<version> is made at that
+#                  branch, and the revision is 1000 or more
 #
 # A repack is a release whose compiler and runtimes are an earlier
 # release's: reuse-run and profile-run name that release's run, and the
@@ -52,7 +55,7 @@ on:
   workflow_dispatch:
     inputs:
       stages:
-        description: "Comma-separated stages: runtimes, instrumented, train, toolchain, asan, package, test, bazel, cmake, sdk, cli, rebuild, release"
+        description: "Comma-separated stages: runtimes, instrumented, train, toolchain, asan, package, test, bazel, cmake, sdk, cli, rebuild, release or prerelease"
         type: string
         default: runtimes,instrumented,train,toolchain,asan,package,test,bazel,cmake,sdk,cli
       runtimes:
@@ -257,6 +260,7 @@ jobs:
     uses: ./.github/workflows/stage-draft.yml
     with:
       revision: ${{ inputs.revision }}
+      prerelease: ${{ contains(inputs.stages, 'prerelease') }}
       dist-run: ${{ needs.package.result == 'success' && github.run_id || inputs.reuse-run }}
       profile-run: ${{ needs.train.result == 'success' && github.run_id || inputs.profile-run }}
       # The package stage's (of reuse-run when package did not run here).

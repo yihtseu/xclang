@@ -56,7 +56,7 @@ export function xclang(version: string, what: string): Component {
     what,
     version,
     license: "Apache-2.0",
-    source: [`https://github.com/clice-io/xclang/tree/${version}`],
+    source: [`${common.xclangRepository(version)}/tree/${version}`],
     files: { LICENSE: path.join(common.ROOT, "LICENSE") },
   };
 }
@@ -321,14 +321,14 @@ export function write(root: string, archive: string, version: string, components
     dataLicense: "CC0-1.0",
     SPDXID: "SPDXRef-DOCUMENT",
     name: archive,
-    documentNamespace: `https://github.com/clice-io/xclang/releases/download/${version}/${archive}.tar.xz`,
+    documentNamespace: `${common.xclangRepository(version)}/releases/download/${version}/${archive}.tar.xz`,
     creationInfo: { created: date.toISOString().replace(/\.\d+Z$/, "Z"), creators: ["Tool: xclang-toolchain/package.ts"] },
     packages: [
       {
         SPDXID: id(archive),
         name: archive,
         versionInfo: version,
-        downloadLocation: `https://github.com/clice-io/xclang/releases/download/${version}/${archive}.tar.xz`,
+        downloadLocation: `${common.xclangRepository(version)}/releases/download/${version}/${archive}.tar.xz`,
         filesAnalyzed: false,
         licenseConcluded: "NOASSERTION",
         licenseDeclared: "NOASSERTION",
