@@ -9971,7 +9971,7 @@ index 9a97d52fd3..5bebb78946 100644
      OS << "template ";
    OS << Node->getMemberNameInfo();
 diff --git a/clang/lib/AST/StmtProfile.cpp b/clang/lib/AST/StmtProfile.cpp
-index fdefb6d6b2..e0001cf73f 100644
+index 753dce9..ca2459c 100644
 --- a/clang/lib/AST/StmtProfile.cpp
 +++ b/clang/lib/AST/StmtProfile.cpp
 @@ -81,6 +81,11 @@ namespace {
@@ -10174,18 +10174,18 @@ index fdefb6d6b2..e0001cf73f 100644
  }
  
  void
-@@ -2284,7 +2439,9 @@ void StmtProfiler::VisitOverloadExpr(const OverloadExpr *S) {
-   VisitExpr(S);
-   bool DescribingDependentVarTemplate =
-       S->getNumDecls() == 1 && isa<VarTemplateDecl>(*S->decls_begin());
--  if (DescribingDependentVarTemplate) {
+@@ -2287,7 +2442,9 @@ void StmtProfiler::VisitOverloadExpr(const OverloadExpr *S) {
+   const NamedDecl *Single = S->getAsSingleDecl();
+   const auto *VTD =
+       Single ? dyn_cast<VarTemplateDecl>(Single->getUnderlyingDecl()) : nullptr;
+-  if (VTD) {
 +  if (auto *Splice = S->getSpliceOperand()) {
 +    Visit(Splice);
-+  } else if (DescribingDependentVarTemplate) {
-     VisitDecl(*S->decls_begin());
++  } else if (VTD) {
+     VisitDecl(VTD);
    } else {
      VisitNestedNameSpecifier(S->getQualifier());
-@@ -2348,8 +2505,12 @@ void StmtProfiler::VisitCXXDependentScopeMemberExpr(
+@@ -2351,8 +2508,12 @@ void StmtProfiler::VisitCXXDependentScopeMemberExpr(
      VisitExpr(S);
      ID.AddBoolean(S->isArrow());
    }
@@ -10200,7 +10200,7 @@ index fdefb6d6b2..e0001cf73f 100644
    ID.AddBoolean(S->hasExplicitTemplateArgs());
    if (S->hasExplicitTemplateArgs())
      VisitTemplateArguments(S->getTemplateArgs(), S->getNumTemplateArgs());
-@@ -2361,8 +2522,12 @@ void StmtProfiler::VisitUnresolvedMemberExpr(const UnresolvedMemberExpr *S) {
+@@ -2364,8 +2525,12 @@ void StmtProfiler::VisitUnresolvedMemberExpr(const UnresolvedMemberExpr *S) {
      VisitExpr(S);
      ID.AddBoolean(S->isArrow());
    }
@@ -10215,7 +10215,7 @@ index fdefb6d6b2..e0001cf73f 100644
    ID.AddBoolean(S->hasExplicitTemplateArgs());
    if (S->hasExplicitTemplateArgs())
      VisitTemplateArguments(S->getTemplateArgs(), S->getNumTemplateArgs());
-@@ -2611,8 +2776,10 @@ void StmtProfiler::VisitTemplateArgument(const TemplateArgument &Arg) {
+@@ -2614,8 +2779,10 @@ void StmtProfiler::VisitTemplateArgument(const TemplateArgument &Arg) {
  
    case TemplateArgument::Declaration:
      VisitType(Arg.getParamTypeForDecl());
@@ -10228,7 +10228,7 @@ index fdefb6d6b2..e0001cf73f 100644
      break;
  
    case TemplateArgument::NullPtr:
-@@ -2626,8 +2793,7 @@ void StmtProfiler::VisitTemplateArgument(const TemplateArgument &Arg) {
+@@ -2629,8 +2796,7 @@ void StmtProfiler::VisitTemplateArgument(const TemplateArgument &Arg) {
  
    case TemplateArgument::StructuralValue:
      VisitType(Arg.getStructuralValueType());
@@ -10238,7 +10238,7 @@ index fdefb6d6b2..e0001cf73f 100644
      break;
  
    case TemplateArgument::Expression:
-@@ -3008,6 +3174,12 @@ void Stmt::Profile(llvm::FoldingSetNodeID &ID, const ASTContext &Context,
+@@ -3011,6 +3177,12 @@ void Stmt::Profile(llvm::FoldingSetNodeID &ID, const ASTContext &Context,
    Profiler.Visit(this);
  }
  
