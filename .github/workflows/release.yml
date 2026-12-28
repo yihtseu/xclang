@@ -37,7 +37,7 @@ run-name: "release: revision ${{ inputs.revision }}, ${{ inputs.stages }}${{ inp
 #                  at the commit of main the release is built from
 #   prerelease     in place of release, a draft prerelease of a branch that
 #                  main does not take: release/<version> is made at that
-#                  branch, and the revision is 1000 or more
+#                  branch
 #
 # A repack is a release whose compiler and runtimes are an earlier
 # release's: reuse-run and profile-run name that release's run, and the

@@ -28,10 +28,6 @@ export const MACOS_MIN = "13.0";
 
 const GH = "https://github.com";
 const LLVM = `${GH}/llvm/llvm-project/releases/download/llvmorg-${LLVM_VERSION}`;
-/// The repository of an xclang release: revisions from 1000 on are
-/// yihtseu/xclang's, the others clice-io's.
-export const xclangRepository = (version: string) =>
-  `${GH}/${Number(version.split(".").at(-1)) >= 1000 ? "yihtseu" : "clice-io"}/xclang`;
 const XCLANG = `${GH}/clice-io/xclang/releases/download`;
 
 /// Nothing is downloaded without a pinned digest.

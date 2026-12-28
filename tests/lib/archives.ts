@@ -39,7 +39,7 @@ const host = common.target(values.host);
 const out = path.resolve(values.out);
 const dist = path.join(out, "dist");
 fs.mkdirSync(dist, { recursive: true });
-const REPO = `${common.xclangRepository(values.release ?? "")}/releases`;
+const REPO = "https://github.com/yihtseu/xclang/releases";
 
 async function download(url: string, file: string): Promise<void> {
   console.log(`downloading ${url}`);

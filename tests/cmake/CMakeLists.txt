@@ -17,14 +17,9 @@ if(XCLANG_TEST_FETCH)
     if(NOT XCLANG_TEST_GIT_TAG)
         set(XCLANG_TEST_GIT_TAG ${XCLANG_VERSION})
     endif()
-    # Revisions from 1000 on are yihtseu/xclang's.
-    set(owner clice-io)
-    if(XCLANG_VERSION MATCHES "\\.[0-9][0-9][0-9][0-9]+$")
-        set(owner yihtseu)
-    endif()
     include(FetchContent)
     FetchContent_Declare(xclang
-        GIT_REPOSITORY https://github.com/${owner}/xclang
+        GIT_REPOSITORY https://github.com/yihtseu/xclang
         GIT_TAG ${XCLANG_TEST_GIT_TAG})
     FetchContent_MakeAvailable(xclang)
     include(${xclang_SOURCE_DIR}/packages/cmake/xclang.cmake)

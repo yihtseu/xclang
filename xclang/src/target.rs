@@ -178,18 +178,9 @@ fn load_index(t: &Toolchain, given: Option<&str>) -> Result<Option<(String, Inde
     let location = match given {
         Some(l) => l,
         None => match t.release() {
-            Some(v) => {
-                // Revisions from 1000 on are yihtseu/xclang's.
-                let revision = v.rsplit('.').next().and_then(|r| r.parse::<u32>().ok());
-                let owner = if revision >= Some(1000) {
-                    "yihtseu"
-                } else {
-                    "clice-io"
-                };
-                format!(
-                    "https://github.com/{owner}/xclang/releases/download/{v}/xclang-targets-{v}.json"
-                )
-            }
+            Some(v) => format!(
+                "https://github.com/yihtseu/xclang/releases/download/{v}/xclang-targets-{v}.json"
+            ),
             None => bail!("the toolchain's release is unknown: name the target index with --index"),
         },
     };

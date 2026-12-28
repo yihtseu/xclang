@@ -18,8 +18,7 @@ name: stage-draft
 #
 # With `prerelease`, the release is of a branch that main does not take:
 # release/<version> is made at that branch, no pull request follows, and
-# published.yml by hand publishes the draft, a GitHub prerelease. Its
-# revisions count from 1000, apart from those of main's releases.
+# published.yml by hand publishes the draft, a GitHub prerelease.
 #
 # Run again, it finishes what it began: on the branch's module commit of
 # the same archives (a run started after the commit was pushed), or with
@@ -89,10 +88,6 @@ jobs:
           branch="release/$version"
           if [[ "$GITHUB_REF" != "refs/heads/$branch" ]]; then
             echo "::error::a release is drafted from its branch $branch, not $GITHUB_REF"
-            exit 1
-          fi
-          if [[ "$PRERELEASE" == true ]] && (( ${{ inputs.revision }} < 1000 )); then
-            echo "::error::$version is a revision of main's releases; a prerelease's is 1000 or more"
             exit 1
           fi
           # The release as it is: none, a draft (of a run before) or
@@ -174,7 +169,7 @@ jobs:
           fi
           if [[ -z "$existing" ]]; then
             retry gh release create "$version" -R "$GITHUB_REPOSITORY" --draft --prerelease="$PRERELEASE" --target "$target" --title "$version" \
-              --notes "LLVM $llvm, build run https://github.com/$GITHUB_REPOSITORY/actions/runs/$DIST_RUN"
+              --notes "$([[ "$PRERELEASE" == true ]] && echo "Not the clice-io release of this version: a build of a branch main does not take. ")LLVM $llvm, build run https://github.com/$GITHUB_REPOSITORY/actions/runs/$DIST_RUN"
           fi
           # One asset at a time, each tried again on its own; --clobber
           # replaces one that a failed upload left behind.

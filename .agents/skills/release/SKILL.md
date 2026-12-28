@@ -270,11 +270,11 @@ prerelease: not the latest release, not on bazel.clice.io or
 conda.clice.io, and `latest` stays. Steps 0, 2, 6 and 7 are main's; steps 1
 and 3 to 5 hold, but for what follows.
 
-The version is `<LLVM_VERSION>.<revision>` with the next free revision from
-1000 on; the module, the CMake package and `xclang` fetch those revisions
-from yihtseu/xclang, the fork that releases its branch `reflect`, and the
-others from clice-io's. The fork's main is upstream's with this tooling.
-Merge or rebase the branch onto the fork's main first: the run takes its
+The version is that of the clice-io/xclang release the branch is based on, in
+yihtseu/xclang, the fork that releases its branch `reflect`. The module, the
+CMake package and `xclang` fetch the archives from the fork; Bazel takes
+clice-io's where the digest is theirs. The fork's main is upstream's with this
+tooling. Merge or rebase the branch onto the fork's main first: the run takes its
 workflows from the branch, and GITHUB_TOKEN cannot tag a commit whose
 `.github/workflows` are not main's.
 
